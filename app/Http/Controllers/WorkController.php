@@ -6,7 +6,11 @@ use App\Models\Work;
 use App\Http\Requests\StoreWorkRequest;
 use App\Http\Requests\UpdateWorkRequest;
 use App\Models\Tag;
+use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 use stdClass;
 
 class WorkController extends Controller
@@ -71,11 +75,11 @@ class WorkController extends Controller
         // dd($works);
 
         // Log::debug($works);
-        $works = Work::all()->groupBy('featured');
+        $works = Work::latest()->with(['employer', 'tags'])->get()->groupBy('featured');
 
         return view('works.index', [
-            'featuredWorks' => $works[0],
-            'works' => $works[1],
+            'works' => $works[0],
+            'featuredWorks' => $works[1],
             'tags' => Tag::all(),
         ]);
 
@@ -85,49 +89,57 @@ class WorkController extends Controller
         // ]);
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
+   
     public function create()
     {
-        //
+        return view('works.create');
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(StoreWorkRequest $request)
+   
+    public function store(Request $request)
     {
-        //
+        Log::debug($request);
+        $attributes = $request->validate([
+            'title' => ['required'],
+            'salary' => ['required'],
+            'location' => ['required'],
+            'schedule' => ['required', Rule::in(['Part Time', 'Full Time'])],
+            'url' => ['required', 'active_url'],
+            'tags' => ['nullable'],
+        ]);
+
+        $attributes['featured'] = $request->has('featured');
+
+        $work = Auth::user()->employer->work()->create(Arr::except($attributes, 'tags'));
+
+        if ($attributes['tags'] ?? false) {
+            foreach (explode(',', $attributes['tags']) as $tag) {
+                $work->tag($tag);
+            }
+        }
+
+        return redirect('/');
     }
 
-    /**
-     * Display the specified resource.
-     */
+
     public function show(Work $work)
     {
         //
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
+    
     public function edit(Work $work)
     {
         //
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
+    
     public function update(UpdateWorkRequest $request, Work $work)
     {
         //
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
+    
     public function destroy(Work $work)
     {
         //
